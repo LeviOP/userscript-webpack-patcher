@@ -1,0 +1,4 @@
+On sites that have a certain csp directive, violentmonkey will fail to run scripts that modify objects owned by the page.
+We can get around this by injecting a script into the page that does the webpack patching.
+On sites that disallow inline scripts, we can create a blob of the webpack patcher and inject that.
+On pages that disallow inline scripts and scripts from untrusted sources altogether, we will have to use unsafeWindow.wrappedJSObject, cloneInto, and exportFunction to do webpack patching.

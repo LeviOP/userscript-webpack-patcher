@@ -18,12 +18,12 @@ export default [
         ],
         plugins: [typescript()]
     },
-    {
-        input: "dist/index.d.ts",
-        output: {
-            file: "dist/userscript-webpack-patcher.d.ts",
-            format: "es"
-        },
-        plugins: [dts()]
-    }
+    // {
+    //     input: "dist/index.d.ts",
+    //     output: {
+    //         file: "dist/userscript-webpack-patcher.d.ts",
+    //         format: "es"
+    //     },
+    //     plugins: [dts()]
+    // }
 ];
