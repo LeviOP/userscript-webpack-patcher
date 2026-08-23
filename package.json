@@ -1,6 +1,6 @@
 {
     "name": "userscript-webpack-patcher",
-    "version": "0.0.1",
+    "version": "0.0.2",
     "description": "Library meant for use in userscripts that allows for the simple patching of webpack modules.",
     "homepage": "https://github.com/LeviOP/userscript-webpack-patcher#readme",
     "bugs": {
@@ -18,8 +18,8 @@
         "url": "git+https://github.com/LeviOP/userscript-webpack-patcher.git"
     },
     "scripts": {
-        "dev": "tsup --watch src/**/*.ts",
-        "build": "tsup"
+        "dev": "rollup --config --watch",
+        "build": "rollup --config"
     },
     "devDependencies": {
         "@eslint/js": "^9.31.0",
@@ -31,7 +31,6 @@
         "rollup": "^4.45.0",
         "rollup-plugin-dts": "^6.2.1",
         "tslib": "^2.8.1",
-        "tsup": "^8.5.0",
         "typescript": "~5.8.3",
         "typescript-eslint": "^8.36.0"
     },
