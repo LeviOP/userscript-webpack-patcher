@@ -92,6 +92,9 @@ export function init({ patches }: WebpackPatcherOptions) {
                 const proxiedModuleFactories = new Proxy(value, moduleFactoriesHandler);
 
                 define(this, "m", { value: proxiedModuleFactories });
+                for (const id of Reflect.ownKeys(value)) {
+                    moduleFactoriesHandler.set!(value, id, value[id], value);
+                }
                 Reflect.deleteProperty(Function.prototype, "m");
             }
         });
