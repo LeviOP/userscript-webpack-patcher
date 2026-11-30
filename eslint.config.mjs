@@ -1,7 +1,8 @@
 import stylistic from "@stylistic/eslint-plugin";
+import { defineConfig } from "eslint/config";
 import tseslint from 'typescript-eslint';
 
-export default tseslint.config(
+export default defineConfig(
     { ignores: ["dist"] },
     {
         files: ["src/**/*.ts"],
@@ -27,7 +28,14 @@ export default tseslint.config(
             "@stylistic/semi-style": ["error", "last"],
             "@stylistic/space-in-parens": ["error", "never"],
             "@stylistic/block-spacing": ["error", "always"],
-            "@stylistic/object-curly-spacing": ["error", "always"],
+            "@stylistic/list-style": ["error", {
+                overrides: {
+                    "{}": { singleLine: { spacing: "always" } },
+                    "[]": "off",
+                    "()": "off",
+                    "<>": "off"
+                }
+            }],
             "@stylistic/spaced-comment": ["error", "always", { "markers": ["!"] }],
             "@stylistic/no-extra-semi": "error",
             "@stylistic/function-call-spacing": ["error", "never"],
