@@ -10,7 +10,7 @@ export function findByProps(...props: string[]) {
 
     for (const id in cache) {
         const exports = cache[id]?.exports;
-        if (exports == null) continue;
+        if (exports === null || exports === undefined) continue;
         if (matches(exports)) return exports;
         if (typeof exports !== "object") continue;
 
