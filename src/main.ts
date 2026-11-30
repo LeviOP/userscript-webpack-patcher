@@ -95,7 +95,7 @@ function trackFactory(id: PropertyKey, factory: ModuleFactory, original: ModuleF
 }
 
 const moduleFactoriesHandler: ProxyHandler<WebpackRequire["m"]> = {
-    set(moduleFactories, moduleId: PropertyKey, factory: ModuleFactory): boolean {
+    set(moduleFactories, moduleId: PropertyKey, factory: ModuleFactory, receiver: any): boolean {
         let patched = factory;
         try {
             patched = tryPatchFactory(factory);
@@ -103,7 +103,7 @@ const moduleFactoriesHandler: ProxyHandler<WebpackRequire["m"]> = {
             console.error("[userscript-webpack-patcher] Failed to patch module", moduleId, err);
         }
 
-        return Reflect.set(moduleFactories, moduleId, trackFactory(moduleId, patched, factory));
+        return Reflect.set(moduleFactories, moduleId, trackFactory(moduleId, patched, factory), receiver);
     }
 };
 
@@ -125,6 +125,7 @@ export function init({ patches }: WebpackPatcherOptions) {
 
                 // now the webpack runtime is trying to set up its modules, we intercept
 
+                // define module cache for us and other instances of the library to use
                 define(this, SYM_MODULE_CACHE, { value: cache, enumerable: false });
 
                 gPatches = patchShareCallbacks.map((callback) => callback(this)).flat();
