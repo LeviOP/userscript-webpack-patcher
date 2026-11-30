@@ -45,31 +45,65 @@ function ourEval(string: string, injected: any[]): any {
 export let webpackRequire: WebpackRequire;
 let gPatches: Patch[];
 
+function tryPatchFactory(factory: ModuleFactory): ModuleFactory {
+    const toInject: Array<any> = [];
+    const originalCode = factory.toString();
+    let code = originalCode;
+
+    for (const patch of gPatches) {
+        if (!(typeof patch.find === "string" ? code.includes(patch.find) : code.search(patch.find) !== -1)) continue;
+
+        const alreadyInjected = new Map<string, number>();
+        for (const replacement of patch.replacement) {
+            replacement.replace = replacement.replace.replaceAll(/\$\[([^\]].+?)\]/g, (_, name: string) => {
+                const varToInject = patch.inject?.[name];
+                if (varToInject === undefined) throw Error(`[userscript-webpack-patcher] Injected varibale "${name}" does not exist!`);
+                let injectedIndex = alreadyInjected.get(name);
+                if (injectedIndex === undefined) {
+                    injectedIndex = toInject.push(varToInject) - 1;
+                    alreadyInjected.set(name, injectedIndex);
+                }
+                return INJECTED_ARGNAME + "[" + injectedIndex + "]";
+            });
+            code = code.replace(replacement.match, replacement.replace);
+        }
+    }
+
+    return code === originalCode ? factory : ourEval(code, toInject);
+}
+
+const SYM_MODULE_CACHE = Symbol.for("userscriptWebpackPatcher.moduleCache");
+const cache: Record<PropertyKey, any> = {};
+
+export function getModuleCache(): Record<PropertyKey, any> {
+    return (webpackRequire as any)?.[SYM_MODULE_CACHE] ?? {};
+}
+
+function trackFactory(id: PropertyKey, factory: ModuleFactory, original: ModuleFactory): ModuleFactory {
+    const tracked = function (this: unknown, ...args: any[]) {
+        cache[id as string] = args[0]; // recorded first, so circular imports see it
+        try {
+            return (factory as Function).apply(this, args);
+        } catch (err) {
+            delete cache[id as string];
+            throw err;
+        }
+    };
+    // source searches see unpatched, unwrapped code
+    tracked.toString = () => original.toString();
+    return tracked;
+}
+
 const moduleFactoriesHandler: ProxyHandler<WebpackRequire["m"]> = {
     set(moduleFactories, moduleId: PropertyKey, factory: ModuleFactory): boolean {
-        const toInject: Array<any> = [];
-        const originalCode = factory.toString();
-        let funcString = originalCode;
-        for (const patch of gPatches) {
-            if (!(typeof patch.find === "string" ? funcString.includes(patch.find) : funcString.match(patch.find))) continue;
-            const alreadyInjected = new Map<string, number>();
-            for (const replacement of patch.replacement) {
-                replacement.replace = replacement.replace.replaceAll(/\$\[([^\]].+?)\]/g, (_, name: string) => {
-                    const varToInject = patch.inject?.[name];
-                    if (varToInject === undefined) throw Error(`[userscript-webpack-patcher] Injected varibale "${name}" does not exist!`);
-                    let injectedIndex = alreadyInjected.get(name);
-                    if (injectedIndex === undefined) {
-                        injectedIndex = toInject.push(varToInject) - 1;
-                        alreadyInjected.set(name, injectedIndex);
-                    }
-                    return INJECTED_ARGNAME + "[" + injectedIndex + "]";
-                });
-                funcString = funcString.replace(replacement.match, replacement.replace);
-            }
+        let patched = factory;
+        try {
+            patched = tryPatchFactory(factory);
+        } catch (err) {
+            console.error("[userscript-webpack-patcher] Failed to patch module", moduleId, err);
         }
 
-        const func = originalCode === funcString ? factory : ourEval(funcString, toInject);
-        return Reflect.set(moduleFactories, moduleId, func);
+        return Reflect.set(moduleFactories, moduleId, trackFactory(moduleId, patched, factory));
     }
 };
 
@@ -83,14 +117,23 @@ export function init({ patches }: WebpackPatcherOptions) {
             enumerable: false,
 
             set(this: WebpackRequire, value: WebpackRequire["m"] | PatchShareCallback) {
+                // all instances of the library "submit" their patch lists
                 if (typeof value === "function") {
                     patchShareCallbacks.push(value);
                     return;
                 }
 
+                // now the webpack runtime is trying to set up its modules, we intercept
+
+                define(this, SYM_MODULE_CACHE, { value: cache, enumerable: false });
+
                 gPatches = patchShareCallbacks.map((callback) => callback(this)).flat();
                 const proxiedModuleFactories = new Proxy(value, moduleFactoriesHandler);
 
+                // When there is a preloaded webpack runtime, each module is set on the global
+                // modules list individually, making the below proxy trap work. In the case where
+                // the modules are passed into one big IIFE, we must manually loop over them and
+                // call the `set` trap on each one.
                 define(this, "m", { value: proxiedModuleFactories });
                 for (const id of Reflect.ownKeys(value)) {
                     moduleFactoriesHandler.set!(value, id, value[id], value);
